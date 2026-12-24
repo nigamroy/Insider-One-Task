@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Checking the skill tags on 50 job descriptions</title>
+<style>
+  @page { size: A4; margin: 11mm 14mm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 9.2pt; line-height: 1.28; color: #111; }
+  h1 { font-size: 14pt; margin: 0 0 4pt 0; }
+  h2 { font-size: 10.5pt; margin: 8pt 0 2pt 0; }
+  p { margin: 0 0 4pt 0; }
+  ul { margin: 0 0 4pt 0; padding-left: 14pt; }
+  li { margin-bottom: 1.5pt; }
+  table { border-collapse: collapse; width: 100%; margin: 3pt 0 4pt 0; }
+  th, td { border: 1px solid #999; padding: 2pt 5pt; text-align: left; font-size: 8.9pt; }
+  th { background: #eee; }
+</style>
+</head>
+<body>
+
+<h1>Checking the skill tags on 50 job descriptions</h1>
+
+<h2>1. The check</h2>
+<p>I checked all 50 descriptions, not a sample, because a sample would leave only a few rows per role.</p>
+<ul>
+  <li><b>What the description asks for.</b> Only skills named in the description text count. Job title and company name do not. Each skill is marked <i>required</i> ("we need", "must be comfortable with", "required", "will use every day") or <i>nice to have</i> ("a plus, not a must", "nice to have", "bonus if").</li>
+  <li><b>A tag is right</b> if it means a skill the description asks for, required or nice to have. <b>A tag is wrong</b> if the description does not ask for it, or if it is not on the skill list at all. "Good communication matters" is in every description, but Communication is not on the list, so I do not accept it and I do not read it as Written English.</li>
+  <li><b>Synonyms.</b> A tag like "Excel" or "Node" is the right skill with the wrong name. I count it as right in the main number and report it separately, because matching is done on the tag text and a name that is off the list will not match a student who has "Microsoft Excel".</li>
+  <li><b>Missed skill.</b> A required skill with no tag. A nice-to-have skill without a tag is not counted as a miss, because leaving it out does not hide a role from anyone who can do it.</li>
+</ul>
+
+<h2>2. The numbers</h2>
+<table>
+  <tr><th>Measure</th><th>Count</th><th>Rate</th></tr>
+  <tr><td>Tags that are the right skill (any spelling)</td><td>172 of 200</td><td>86.0%</td></tr>
+  <tr><td>Tags that are right and written exactly as on the list</td><td>154 of 200</td><td>77.0%</td></tr>
+  <tr><td>Wrong tags (16 not on the list, 12 on the list but not asked for)</td><td>28 of 200</td><td>14.0%</td></tr>
+  <tr><td>Required skills missed</td><td>25 of 177</td><td>14.1%</td></tr>
+  <tr><td>Nice-to-have skills left untagged (not counted as misses)</td><td>30 of 50</td><td>60.0%</td></tr>
+  <tr><td>Descriptions with at least one wrong tag</td><td>25 of 50</td><td>50%</td></tr>
+  <tr><td>Descriptions with at least one required skill missed</td><td>20 of 50</td><td>40%</td></tr>
+  <tr><td>Descriptions with nothing to fix</td><td>9 of 50</td><td>18%</td></tr>
+</table>
+<p>Tag by tag the model looks fine, but the errors are spread out, so only 9 descriptions come through fully clean. I would not trust the tags for matching yet. The sample is small, so the rates are rough: the 95% range is 80.5% to 90.1% for right tags and 9.8% to 20.0% for missed skills.</p>
+<p><b>If you judge differently.</b> Counting a nice-to-have tag as wrong gives 152/200 right (76.0%). Counting untagged nice-to-haves as misses gives 55/227 missed (24.2%). The labels file keeps the two levels apart so either rule can be recounted.</p>
+
+<h2>3. Three ways it fails</h2>
+<p><b>A. It tags things the description never asks for (28 tags, 25 descriptions).</b> There are two sources. Soft skills that are not on the list (Leadership 7, Teamwork 3, Problem Solving 3, Communication 2, Time Management 1): JD001 gets Teamwork, JD003 Leadership, JD008 Time Management. And tech skills that follow the company name, not the role: all 12 are in descriptions from four companies. Orbit Logistics gets SAP (JD004, a content writer), Lumen Cloud Systems gets Kubernetes (JD007, a finance intern), Kosha Fintech gets Blockchain (JD030, HR) and Nimbus AI Labs gets Machine Learning (JD005, marketing). No other company has this error.</p>
+<p><b>B. It drops required skills that are written plainly in the text (25 skills, 20 descriptions).</b> JD010 lists Recruiting, Interviewing and HR Operations and gets only Recruiting. JD008 is a Machine Learning internship and Machine Learning is missed. JD049 loses Microsoft Excel and Customer Support. I found no pattern by position in the sentence (7 first, 11 middle, 7 last); the model just returns fewer tags than there are skills. Customer support roles are worst (5 of 15 missed).</p>
+<p><b>C. Right skill, wrong name (18 tags, 16 descriptions).</b> Excel for Microsoft Excel (JD020, JD030), Node for Node.js (JD003, JD013), Financial Modeling for Financial Modelling (JD007, JD017), and also JS, ML, Postgres, API and Social Media. The same model writes the correct name elsewhere (Node.js in JD033, Financial Modelling in JD037), so the output is not held to the list.</p>
+
+<h2>4. The fix I would make first</h2>
+<p><b>Hold the output to the skill list.</b> After the model runs, every tag is checked against the 54 list names. A known alias is renamed to the list name (Excel to Microsoft Excel), and anything else is dropped. I would also put the list in the prompt and tell the model to choose only from it. This goes first because it is a few lines of code with no retraining, and it removes 34 of the 46 bad or badly named tags: all 16 soft-skill tags and all 18 naming errors.</p>
+<p><b>How I would check it.</b> I ran the filter on these 50 sets of tags in <code>check.py</code> and scored it with the same labels. Exact-name accuracy goes from 154/200 (77.0%) to 172/184 (93.5%), wrong tags fall from 28 to 12, and required skills found stays at 152/177. That result is too kind, because I built the alias table from this same set. The real test is 50 new descriptions, labelled before looking at the model output; a new alias the table has not seen would be dropped and show up as a miss. This fix does not touch the company-name tags (12) or the missed skills (25). Those need a prompt change (tag only stated requirements, ignore the company name), which would be my next step.</p>
+
+</body>
+</html>
